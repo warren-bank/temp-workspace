@@ -1,0 +1,6 @@
+0-tools/node_modules/
+
+**/.bin/**/*.log
+**/audio/
+**/captions/
+**/video/
