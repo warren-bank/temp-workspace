@@ -59,8 +59,8 @@ jobs:
 
       - name: Display Gradle projects and tasks
         env:
-          DEBUG: 1
-          DIE: 1
+          DEBUG: 0
+          DIE: 0
         run: |
           if [ "$DEBUG" == "1" ];then
             cd media3
@@ -80,7 +80,19 @@ jobs:
           cd media3
           chmod +x ./gradlew
           # build all release variants
-          ./gradlew assembleRelease                                                      \
+          ./gradlew                                                                      \
+            "demo:assembleNoDecoderExtensionsRelease"                                    \
+            "demo-cast:assembleRelease"                                                  \
+            "demo-compose:assembleRelease"                                               \
+            "demo-composition:assembleRelease"                                           \
+            "demo-effect:assembleRelease"                                                \
+            "demo-gl:assembleRelease"                                                    \
+            "demo-session:assembleRelease"                                               \
+            "demo-session-automotive:assembleRelease"                                    \
+            "demo-session-service:assembleRelease"                                       \
+            "demo-shortform:assembleRelease"                                             \
+            "demo-surface:assembleRelease"                                               \
+            "demo-transformer:assembleRelease"                                           \
             "-Pandroid.injected.signing.store.file=${GITHUB_WORKSPACE}/keystore.jks"     \
             "-Pandroid.injected.signing.store.password=${{ secrets.KEYSTORE_PASSWORD }}" \
             "-Pandroid.injected.signing.key.alias=key"                                   \
