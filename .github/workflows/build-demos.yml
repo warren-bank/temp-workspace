@@ -1,0 +1,109 @@
+name: 'Build Demo APKs'
+
+on:
+  workflow_dispatch: # Allows manual triggers
+
+env:
+  GRADLE_USER_HOME: "${RUNNER_TOOL_CACHE}/gradle"
+  MEDIA3_TAG: ${{ vars.MEDIA3_TAG }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate required input
+        run: |
+          if [ -z "$MEDIA3_TAG" ];then
+            echo 'Error: Missing required input variable.'
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Deserialize keystore
+        run: |
+          echo -n "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > "${GITHUB_WORKSPACE}/keystore.jks"
+
+      - name: Test keystore
+        run: |
+          keytool -list -keystore "${GITHUB_WORKSPACE}/keystore.jks" -storepass "${{ secrets.KEYSTORE_PASSWORD }}" -alias "key"
+
+      - name: Download AndroidX Media
+        run: |
+          url="https://github.com/androidx/media/archive/refs/tags/${MEDIA3_TAG}.tar.gz"
+          fname='media3.tar.gz'
+          slug="media-${MEDIA3_TAG}"
+          # download
+          wget -O "$fname" "$url"
+          if [ ! -f "$fname" ];then
+            echo 'Error: Failed to download AndroidX Media tagged release'
+            exit 1
+          fi
+          # extract
+          tar -xzf "$fname"
+          if [ ! -d "$slug" ];then
+            echo 'Error: Failed to extract AndroidX Media tagged release'
+            exit 1
+          fi
+          mv "$slug" media3
+
+      - name: Update Gradle build scripts
+        run: |
+          # replace ExoPlayer library projects w/ precompiled external dependencies
+          find media3/demos/*/ -type f -name 'build.gradle.kts' -exec perl -pi -e 's/^\s*"?withDecoderExtensionsImplementation"?.*$//g; s/^(\s*implementation\()project\(":lib-([^"]+)"\)(\)).*$/$1"androidx.media3:media3-$2:\${libs.versions.releaseVersion.get()}"$3/g;' {} \;
+
+      - name: Display Gradle projects and tasks
+        env:
+          DEBUG: 1
+          DIE: 1
+        run: |
+          if [ "$DEBUG" == "1" ];then
+            cd media3
+            chmod +x ./gradlew
+            # print all projects
+            ./gradlew projects
+            # print all tasks
+            ./gradlew tasks --all
+            # exit?
+            if [ "$DIE" == "1" ];then
+              exit 1
+            fi
+          fi
+
+      - name: Build release
+        run: |
+          cd media3
+          chmod +x ./gradlew
+          # build all release variants
+          ./gradlew assembleRelease                                                      \
+            "-Pandroid.injected.signing.store.file=${GITHUB_WORKSPACE}/keystore.jks"     \
+            "-Pandroid.injected.signing.store.password=${{ secrets.KEYSTORE_PASSWORD }}" \
+            "-Pandroid.injected.signing.key.alias=key"                                   \
+            "-Pandroid.injected.signing.key.password=${{ secrets.KEYSTORE_PASSWORD }}"
+
+      - name: Display APK filepaths
+        env:
+          DEBUG: 1
+          DIE: 1
+        run: |
+          if [ "$DEBUG" == "1" ];then
+            find media3/demos/ -mindepth 2 -type f -name '*.apk' -print
+            # exit?
+            if [ "$DIE" == "1" ];then
+              exit 1
+            fi
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            media3/demos/*/buildout/outputs/apk/*/release/*.apk
+          retention-days: 1
+          compression-level: 0
+          archive: true
