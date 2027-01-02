@@ -3,6 +3,9 @@ name: 'Build Demo APKs'
 on:
   workflow_dispatch: # Allows manual triggers
 
+permissions:
+  contents: write
+
 env:
   GRADLE_USER_HOME: "${RUNNER_TOOL_CACHE}/gradle"
   MEDIA3_TAG: ${{ vars.MEDIA3_TAG }}
@@ -101,7 +104,7 @@ jobs:
       - name: Display APK filepaths
         env:
           DEBUG: 1
-          DIE: 1
+          DIE: 0
         run: |
           if [ "$DEBUG" == "1" ];then
             find media3/demos/ -mindepth 2 -type f -name '*.apk' -print
@@ -115,7 +118,35 @@ jobs:
         with:
           name: release
           path: |
+            media3/demos/*/buildout/outputs/apk/release/*.apk
             media3/demos/*/buildout/outputs/apk/*/release/*.apk
           retention-days: 1
           compression-level: 0
           archive: true
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.MEDIA3_TAG }}
+          name: ${{ env.MEDIA3_TAG }}
+          body: "AndroidX Media [${{ env.MEDIA3_TAG }}](https://github.com/androidx/media/releases/tag/${{ env.MEDIA3_TAG }}) [demos](https://github.com/androidx/media/tree/${{ env.MEDIA3_TAG }}/demos)"
+          working_directory: ${{ github.workspace }}
+          files: |
+            media3/demos/session_automotive/buildout/outputs/apk/release/demo-session-automotive-release.apk
+            media3/demos/transformer/buildout/outputs/apk/release/demo-transformer-release.apk
+            media3/demos/effect/buildout/outputs/apk/release/demo-effect-release.apk
+            media3/demos/compose/buildout/outputs/apk/release/demo-compose-release.apk
+            media3/demos/gl/buildout/outputs/apk/release/demo-gl-release.apk
+            media3/demos/surface/buildout/outputs/apk/release/demo-surface-release.apk
+            media3/demos/shortform/buildout/outputs/apk/release/demo-shortform-release.apk
+            media3/demos/cast/buildout/outputs/apk/release/demo-cast-release.apk
+            media3/demos/composition/buildout/outputs/apk/release/demo-composition-release.apk
+            media3/demos/main/buildout/outputs/apk/noDecoderExtensions/release/demo-noDecoderExtensions-release.apk
+            media3/demos/session/buildout/outputs/apk/release/demo-session-release.apk
+          prerelease: false
+          draft: false
+          make_latest: true
+          generate_release_notes: false
+          fail_on_unmatched_files: true
+          fail_on_published_release: false
+          append_body: false
+          overwrite_files: true
